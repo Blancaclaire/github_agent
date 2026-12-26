@@ -8,11 +8,12 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "python-dotenv>=1.0.0",
     "strands-agents[ollama]>=1.71.0",
 ]
 
 [project.scripts]
-github-agent = "github_agent:main"
+github-agent = "github_agent.main:main"
 
 [build-system]
 requires = ["uv_build>=0.13.15,<0.14.0"]
