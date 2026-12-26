@@ -1,0 +1,19 @@
+[project]
+name = "github-agent"
+version = "0.1.0"
+description = "Add your description here"
+readme = "README.md"
+authors = [
+    { name = "Blancaclaire", email = "clara.alonso.jimenez@gmail.com" }
+]
+requires-python = ">=3.12"
+dependencies = [
+    "strands-agents[ollama]>=1.71.0",
+]
+
+[project.scripts]
+github-agent = "github_agent:main"
+
+[build-system]
+requires = ["uv_build>=0.13.15,<0.14.0"]
+build-backend = "uv_build"
