@@ -17,8 +17,7 @@ def main() -> None:
     agent = build_agent(settings, [build_github_mcp_client(settings)])
     try:
         agent(
-            f"Lee el README.md de {args.repo} y después crea un borrador mejorado. "
-            "Indica qué has cambiado y por qué."
+            f"Lee el README.md de {args.repo} y cuenta las palabras que tiene"
         )
     finally:
         agent.cleanup()

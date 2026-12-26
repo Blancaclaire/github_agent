@@ -1,6 +1,6 @@
 """Ensambla el agente: modelo + prompt + herramientas."""
 
-from importlib.resources import files
+from importlib.resources import files #lee prompts/system.md
 
 from strands import Agent
 from strands.models.ollama import OllamaModel

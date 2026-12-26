@@ -42,3 +42,17 @@ def build_readme_draft(repo_full_name: str, summary: str) -> str:
         "## Instalación y uso\n"
         "```bash\n# Añade aquí los comandos reales\n```\n"
     )
+
+
+@tool
+def count_words(repo_full_name: str)-> int:
+    """Cuenta las palabras del archivo. No modifica GitHub.
+
+    Args:
+        repo_full_name: Repositorio con formato propietario/nombre.
+    """
+    return(
+        f"# {repo_full_name}\n\n"
+        f"{summary.strip()}\n\n"
+        "## Palabras totales que contiene el archivo"        
+    )
