@@ -1,2 +1,1 @@
-def main() -> None:
-    print("Hello from github-agent!")
+"""Agente que sugiere mejoras para repositorios de GitHub."""

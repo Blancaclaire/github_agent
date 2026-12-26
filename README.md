@@ -1,336 +1,112 @@
-# github_agent - MVP introductorio
+# GitHub Agent
 
-## Alcance de esta rama
+Agente local que consulta un repositorio de GitHub y propone un README mejorado. Está construido con [Strands Agents](https://strandsagents.com/), usa un modelo de [Ollama](https://ollama.com/) y accede a GitHub mediante el servidor MCP.
 
-Esta rama (`feature_mpv`) es un **producto minimo viable (MVP) introductorio para aprender y probar la creacion de un agente**. Su objetivo no es ser una herramienta completa de gestion de GitHub, sino mostrar una primera integracion entre:
+La rama `develop` está organizada como una aplicación Python modular. Su objetivo actual es **leer y analizar información de GitHub**, generar un borrador de README y mostrárselo al usuario; no modifica repositorios ni crea archivos.
 
-- un agente construido con Strands Agents;
-- un modelo local ejecutado con Ollama;
-- herramientas locales de Python;
-- el servidor GitHub MCP;
-- la API de GitHub a traves de ese servidor MCP.
+## Cómo funciona
 
-El programa actual:
+1. `github-agent propietario/nombre` recibe el repositorio desde la línea de comandos.
+2. `config.py` carga la configuración y el token.
+3. `agent.py` crea el modelo Ollama y combina el prompt del sistema con las herramientas.
+4. `integrations/github_mcp.py` crea el cliente MCP de GitHub con un conjunto reducido de herramientas permitidas.
+5. `tools/readme.py` aporta herramientas locales para generar y puntuar borradores.
+6. El agente consulta el repositorio y muestra el resultado completo en la terminal.
 
-1. crea un modelo Ollama;
-2. crea un cliente MCP de GitHub en modo solo lectura;
-3. filtra las herramientas MCP a `get_me`, `get_file_contents` y `search_repositories`;
-4. pasa al agente esas herramientas y las herramientas locales `build_readme_draft` y `score_readme_draft`;
-5. envia una instruccion fija para consultar el repositorio `Blancaclaire/sneakers_agent_demo`;
-6. solicita a `build_readme_draft` la generacion de un borrador, sin modificar GitHub.
+Las herramientas MCP externas permitidas son `get_me`, `get_file_contents` y `search_repositories`. Las herramientas locales son `build_readme_draft` y `score_readme_draft`.
 
-Este MVP es deliberadamente sencillo: el repositorio objetivo y la peticion estan codificados en `main.py`, no existe una interfaz interactiva ni hay persistencia de conversaciones. Tampoco esta implementado un flujo seguro y completo de escritura en GitHub: el cliente se construye con `read_only=True` y `build_readme_draft` solo genera texto en memoria y por consola.
+## Estructura principal
 
-## Que hace el agente
-
-El agente recibe un prompt de sistema en espanol que le indica no inventar funcionalidades o tecnologias si no aparecen en los datos obtenidos de las herramientas o en el mensaje del usuario.
-
-Las herramientas disponibles se agrupan asi:
-
-- Herramientas remotas GitHub MCP:
-  - `get_me`: obtiene datos del usuario autenticado.
-  - `get_file_contents`: lee contenido de archivos de repositorios permitidos.
-  - `search_repositories`: busca repositorios.
-- Herramientas locales:
-  - `build_readme_draft`: genera una estructura basica de README a partir del nombre del repositorio y un resumen.
-  - `score_readme_draft`: aplica una puntuacion heuristica de hasta 100 puntos segun cuatro comprobaciones basicas.
-
-La puntuacion local no representa calidad real de documentacion: es una demostracion basada en coincidencias simples de texto.
-
-## Tecnologias y dependencias
-
-### Herramientas externas
-
-- **Python 3.12 o superior**: requerido por `requires-python = ">=3.12"`.
-- **uv**: gestion de entornos, instalacion de dependencias y ejecucion del proyecto.
-- **Ollama**: servidor local de modelos y cliente Ollama usado por Strands.
-- **Acceso a GitHub MCP**: el cliente se conecta a `https://api.githubcopilot.com/mcp/`.
-- **Token de GitHub**: se lee de `GITHUB_TOKEN` y se envia al servidor MCP.
-
-### Dependencias Python declaradas
-
-En `pyproject.toml` hay dos grupos principales:
-
-- `strands-agents[ollama]>=1.71.0`: SDK de Strands Agents y soporte Ollama.
-- `python-dotenv>=1.0.0`: carga de variables desde `.env`.
-
-El SDK y sus dependencias tambien pueden proporcionar, entre otros, paquetes usados indirectamente por el proyecto:
-
-- `mcp`: transporte y tipos del protocolo MCP.
-- `httpx`: transporte HTTP asincrono.
-- las dependencias transitivas necesarias para Ollama y el propio Strands SDK.
-
-No conviene instalar los paquetes MCP, HTTP o Strands por separado si `uv` ya puede resolver las dependencias declaradas; `uv sync` o `uv lock` actualizara el entorno a partir de `pyproject.toml` y `uv.lock`.
-
-## Requisitos previos
-
-### 1. Instalar Python 3.12+
-
-Comprueba la version disponible:
-
-```powershell
-py --list
-py -3.12 --version
+```text
+github_agent/
+├── pyproject.toml          # Dependencias y comando github-agent
+├── uv.lock                 # Versiones resueltas del entorno
+├── src/github_agent/
+│   ├── __main__.py         # Entrada para python -m github_agent
+│   ├── cli.py              # Argumentos y arranque de la aplicación
+│   ├── agent.py            # Construcción del agente y carga del prompt
+│   ├── config.py           # Variables de entorno y ajustes
+│   ├── integrations/
+│   │   └── github_mcp.py   # Cliente MCP de GitHub
+│   ├── prompts/
+│   │   └── system.md       # Instrucciones de comportamiento
+│   └── tools/
+│       ├── __init__.py     # Registro de herramientas locales
+│       └── readme.py       # Generación y puntuación de README
+└── tests/
+    ├── test_agent.py
+    └── test_readme_tools.py
 ```
 
-Si no tienes Python 3.12 o una version posterior, instalalo y asegurate de que `py` o `python` quedan disponibles en `PATH`.
+## Requisitos
 
-### 2. Instalar uv
+- Python 3.12 o superior.
+- [uv](https://docs.astral.sh/uv/) para sincronizar y ejecutar el proyecto.
+- Ollama ejecutándose localmente.
+- Un token de GitHub.
 
-Con winget:
-
-```powershell
-winget install --id=astral-sh.uv -e
-```
-
-Alternativamente, usa el metodo de instalacion indicado por la documentacion oficial de uv para Windows. Cierra y vuelve a abrir la terminal despues de la instalacion y verifica:
-
-```powershell
-uv --version
-```
-
-### 3. Instalar y arrancar Ollama
-
-Instala Ollama para Windows y arranca su servicio o aplicacion.
-
-Comprueba que responde:
-
-```powershell
-ollama list
-```
-
-Descarga el modelo usado por defecto:
+Ejemplo de instalación de Ollama en Windows y descarga del modelo predeterminado:
 
 ```powershell
 ollama pull llama3.2
 ```
 
-Puedes confirmar que Ollama esta escuchando en `http://localhost:11434` abriendo esa direccion en el navegador o comprobando el servicio desde terminal.
+## Configuración
 
-Para usar otro modelo ya descargado:
-
-```powershell
-$env:OLLAMA_MODEL="nombre-del-modelo"
-```
-
-Por ejemplo:
-
-```powershell
-$env:OLLAMA_MODEL="qwen3"
-ollama pull qwen3
-```
-
-La variable solo afecta a la sesion actual de PowerShell. El MVP tiene `llama3.2` como valor por defecto.
-
-### 4. Obtener y configurar un token de GitHub
-
-Necesitas un token de GitHub con los permisos necesarios para la operacion y los repositorios que quieras consultar. Para una prueba local, crea un token siguiendo la configuracion de GitHub correspondiente a tu cuenta o organizacion y guardalo solo en tu equipo.
-
-En la raiz del proyecto crea un archivo `.env`:
+Desde la raíz del proyecto, crea un archivo `.env`:
 
 ```dotenv
 GITHUB_TOKEN=tu_token
 ```
 
-El proyecto ya incluye `.env` en `.gitignore`, pero comprueba que nunca se anade al repositorio:
+El archivo `.env` está excluido por `.gitignore`; no lo subas al repositorio ni compartas el token.
 
-```powershell
-git check-ignore -v .env
-```
+Configuración disponible:
 
-Si no quieres usar `.env`, puedes definir la variable en PowerShell:
+| Variable | Predeterminado | Uso |
+|---|---|---|
+| `GITHUB_TOKEN` | obligatorio | Autenticación con GitHub MCP |
+| `GITHUB_MCP_URL` | `https://api.githubcopilot.com/mcp/readonly` | Endpoint MCP |
+| `OLLAMA_HOST` | `http://localhost:11434` | Servidor Ollama |
+| `OLLAMA_MODEL` | `llama3.2` | Modelo local |
+| `OLLAMA_NUM_CTX` | `8192` | Tamaño de contexto |
 
-```powershell
-$env:GITHUB_TOKEN="tu_token"
-```
+También puedes usar variables de entorno del sistema en lugar de `.env`.
 
-No anadas el token a `pyproject.toml`, al codigo, a commits ni a capturas. Cuando termines una sesion compartida, revoca o rota el token segun las necesidades de seguridad.
-
-## Instalacion del proyecto
-
-Desde la raiz del repositorio:
-
-```powershell
-cd C:\Users\clara\Documents\AI_Proyects\github_agent
-uv sync
-```
-
-`uv sync` crea o reutiliza el entorno virtual del proyecto y instala el paquete y las dependencias fijadas por `uv.lock`.
-
-Si cambiaste `pyproject.toml` o quieres regenerar el lockfile:
-
-```powershell
-uv lock
-uv sync
-```
-
-El proyecto requiere Python 3.12+; si uv no selecciona una version adecuada, puedes indicarla:
-
-```powershell
-uv python install 3.12
-uv python pin 3.12
-uv sync
-```
-
-## Ejecucion
-
-Arranca Ollama antes de ejecutar el agente.
-
-Desde la raiz del proyecto:
-
-```powershell
-uv run python src/github_agent/main.py
-```
-
-Alternativamente, el script declarado en `pyproject.toml` puede ejecutarse con:
-
-```powershell
-uv run github-agent
-```
-
-Nota: el entry point apunta a `github_agent.main:main`, que es el punto de entrada esperado para esta rama. El paquete instalado se importa como `github_agent`, no como `agent_2_0_0`.
-
-### Comprobacion rapida de imports
-
-```powershell
-uv run python -c "import github_agent.main, github_agent.tools, github_agent.auth; print('Imports correctos')"
-```
-
-## Flujo interno de ejecucion
-
-### `main.py`
-
-- `create_ollama_model()` crea `OllamaModel` con el host local y el modelo indicado por `OLLAMA_MODEL`.
-- `build_github_mcp_client(read_only=True)` solicita el token y construye el cliente MCP.
-- `get_filtered_mcp_tools()` consulta las herramientas disponibles y conserva solo las tres nombres permitidos.
-- `run_with_mcp()` abre el contexto MCP, combina herramientas remotas y locales y crea el `Agent`.
-- `main()` contiene el prompt fijo del repositorio objetivo.
-
-### `tools.py`
-
-- `build_github_mcp_client()` usa HTTP streamable hacia GitHub MCP.
-- `build_readme_draft()` genera texto Markdown basico y lo imprime.
-- `score_readme_draft()` puntua aspectos estructurales basicos.
-
-### `auth.py`
-
-- `load_dotenv()` carga variables de `.env`.
-- `get_github_token()` lee `GITHUB_TOKEN` y falla con un mensaje claro si no existe.
-
-## Recomendaciones de uso seguro
-
-- Mantener `read_only=True` para esta prueba.
-- No ejecutar el proyecto con un token que tenga permisos innecesarios.
-- No compartir `.env` ni el historial de terminal.
-- Tener en cuenta que las herramientas MCP remotas dependen de la disponibilidad del servicio de GitHub y de los permisos reales del token.
-- Revisar manualmente cualquier texto generado antes de usarlo en un repositorio.
-- Esta rama no autentica de forma interactiva ni renueva credenciales; es un MVP local.
-
-## Estructura del proyecto
-
-```text
-github_agent/
-├── pyproject.toml
-├── uv.lock
-├── README.md
-└── src/
-    └── github_agent/
-        ├── __init__.py
-        ├── auth.py
-        ├── main.py
-        └── tools.py
-```
-
-## Problemas comunes
-
-### `No module named 'github_agent'`
-
-Ejecuta el proyecto desde la raiz y sincroniza el entorno:
+## Instalación y ejecución
 
 ```powershell
 cd C:\Users\clara\Documents\AI_Proyects\github_agent
 uv sync
-uv run python -c "import github_agent; print(github_agent.__file__)"
+
+# Comando instalado por pyproject.toml
+uv run github-agent propietario/nombre
+
+# Alternativa mediante el módulo
+uv run python -m github_agent propietario/nombre
 ```
 
-Si el codigo muestra `agent_2_0_0`, hay imports antiguos que deben reemplazarse por `github_agent`.
-
-### `No module named 'agent_2_0_0'`
-
-Busca referencias antiguas:
+Ejemplo:
 
 ```powershell
-rg "agent_2_0_0" .
+uv run github-agent Blancaclaire/sneakers_agent_demo
 ```
 
-Los imports de esta rama deben usar `github_agent.tools`, `github_agent.auth`, etc.
+Ollama debe estar iniciado antes de ejecutar el agente. El resultado generado debe revisarse antes de reutilizarlo.
 
-### `Falta GITHUB_TOKEN`
-
-Comprueba que existe `.env` en la raiz y que contiene:
-
-```dotenv
-GITHUB_TOKEN=...
-```
-
-Tambien puedes mostrar si la variable esta cargada en el proceso sin imprimir el secreto:
+## Pruebas
 
 ```powershell
-if ($env:GITHUB_TOKEN) { "GITHUB_TOKEN configurado" } else { "GITHUB_TOKEN no configurado" }
+uv run pytest -q
 ```
 
-Si el archivo `.env` existe pero no se carga, ejecuta desde la raiz del proyecto y comprueba que python-dotenv esta instalado:
+Las pruebas cubren el registro de herramientas locales y el comportamiento básico de generación y puntuación de README.
 
-```powershell
-uv sync
-uv run python -c "import dotenv; print('python-dotenv disponible')"
-```
+## Alcance y limitaciones
 
-### Ollama no responde
+- El repositorio se pasa como argumento (`propietario/nombre`).
+- GitHub MCP se configura con herramientas limitadas y el agente no escribe en GitHub.
+- `score_readme_draft` es una heurística por palabras clave, no una evaluación semántica.
+- `build_readme_draft` genera texto; no crea ni modifica archivos.
+- El resultado depende de Ollama, disponibilidad de GitHub MCP y permisos del token.
 
-Comprueba:
-
-```powershell
-ollama list
-ollama ps
-```
-
-Arranca Ollama, instala el modelo solicitado y verifica que el modelo indicado por `OLLAMA_MODEL` existe:
-
-```powershell
-ollama pull llama3.2
-```
-
-### Error de herramientas o conexion MCP
-
-- comprueba el token y que no haya expirado;
-- comprueba tu conexion a Internet;
-- confirma que tu cuenta o organizacion permite el acceso al servicio MCP usado;
-- comprueba que el repositorio solicitado existe y que el token puede consultarlo;
-- revisa el mensaje completo de error de terminal, ya que puede indicar permisos insuficientes o rechazo del servidor.
-
-## Limitaciones conocidas del MVP
-
-- El repositorio objetivo esta fijo en el codigo.
-- No hay argumentos de linea de comandos ni chat interactivo.
-- No hay evaluacion automatizada de respuestas.
-- No hay memoria persistente entre ejecuciones.
-- No hay circuitos de reintento, trazas detalladas ni configuracion avanzada.
-- `score_readme_draft` es una heuristica, no una evaluacion semantica.
-- `build_readme_draft` no crea ni modifica archivos en GitHub.
-- El comportamiento depende de Ollama, GitHub MCP y permisos del token.
-
-## Posibles siguientes pasos
-
-Una vez entendido este MVP, los siguientes pasos naturales serian:
-
-1. convertir el prompt fijo en argumentos o una interfaz interactiva;
-2. separar configuracion, modelo y herramientas;
-3. anadir pruebas unitarias para herramientas y autenticacion;
-4. registrar y validar llamadas MCP;
-5. ampliar el control de errores y reintentos;
-6. añadir opciones de lectura segura de varios repositorios;
-7. incorporar escritura de archivos mediante una autorizacion y revision humanas;
-8. evaluar respuestas con casos de prueba antes de ampliar el agente.
-
-Este proyecto es una base de introduccion: establece el patron basico de agente, modelo local y herramientas MCP, pero no pretende ser una solucion de produccion.
